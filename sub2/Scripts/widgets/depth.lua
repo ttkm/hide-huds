@@ -1,7 +1,7 @@
 local hud = require("hud")
 local config = require("config")
 
--- depth meter, only shown at or below DepthShowBelow meters
+-- depth meter, only shown at or below config.Depth meters
 -- no depth attribute on the player, so the meter's own number is read back
 local depth = {}
 
@@ -28,7 +28,7 @@ local function readMeters(w)
 end
 
 function depth.enabled()
-    return config.Enabled and config.Widgets.Depth
+    return config.Widgets.Depth
 end
 
 function depth.tick(dt, ctx)
@@ -36,7 +36,7 @@ function depth.tick(dt, ctx)
     if not w then return end
     local meters = readMeters(w)
     -- unknown depth shows, never hide blind
-    local show = ctx.force or meters == nil or meters >= config.DepthShowBelow
+    local show = ctx.force or meters == nil or meters >= config.Depth
     hud.fade(state, w, show, dt)
 end
 

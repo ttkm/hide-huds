@@ -7,7 +7,7 @@ local build = {}
 local state = { name = "BuildNumber" }
 
 function build.enabled()
-    return config.Enabled and config.Widgets.BuildNumber
+    return config.Widgets.BuildNumber
 end
 
 function build.tick()

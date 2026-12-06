@@ -7,7 +7,7 @@ local background = {}
 local state = { name = "Background" }
 
 function background.enabled()
-    return config.Enabled and config.Widgets.Background
+    return config.Widgets.Background
 end
 
 function background.tick()

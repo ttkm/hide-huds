@@ -12,6 +12,11 @@ local widgets = {
     vitals.new("Oxygen"),
     (require("widgets.depth")),
     (require("widgets.quickslots")),
+    (require("widgets.biomod")),
+    (require("widgets.team")),
+    (require("widgets.compass")),
+    (require("widgets.basepower")),
+    (require("widgets.reticle")),
 }
 
 -- clamp so a loading hitch doesnt skip a whole fade or idle timer

@@ -11,8 +11,9 @@ live instances always live under `/Engine/Transient.`, anything under `/Game/...
 ## hud root
 
 - `WBP_MainScreen_C` (game instance owned) holds everything
-  - `WBP_TopHud_C` vitals, quickslots, base power, notifications
-  - `WBP_HUDScreen_C` biomods, hover info
+  - `WBP_TopHud_C` vitals, quickslots, base power, notifications, team list
+  - `WBP_HUDScreen_C` biomods, compass, depth meter, hover info, temperature, ping
+    - direct user widget children: `SN2PingScreenWidget`, `WBP_ActiveBioAbilities`, `WBP_BiomodInstalled`, `WBP_Compass`, `WBP_DepthMeter`, `WBP_HUD_PlayerTemperature`, `WBP_HoverTargetInfo`, `WBP_EdgeOfWorldHUD (WBP_OutOfBoundsHUD_C)`, `WBP_ProximityTextPopup`
   - `WBP_DebugInfoHud_C` build number
   - `WBP_PDAScreen_C` pda, created on first open
 - player: `BP_Character_01_C` (pawn), `BP_SN2PlayerController_C`
@@ -58,6 +59,46 @@ hud: `WBP_TopHud_C > WBP_HUD_RadialBars (WBP_HUD_RadialBars_C)`, one `WBP_Radial
   - read via `ASC.ActiveGameplayEffects.GameplayEffects_Internal[i].Spec.Def` + `.Spec.Duration` + `.StartWorldTime`, now from `GameplayStatics:GetTimeSeconds(world)`
   - effect is removed when the cooldown ends, so "any def name containing `ActiveBiomodCooldown`" == cooldown running
 - passive biomods (`GE_HardSkull_C`, `GE_SlowMetabolism_C`) are infinite effects under `Biomods/BioEffects/`, ignore
+- reconfirmed 2026-12-06: cooldown effect present while running, gone after
+- not biomod: `GE_FinsDash_Cooldown_C` (dur 5.0) is the fins dash, `GE_GenericCooldown_C` (dur 1.0) is tool switch
+
+## depth meter
+
+- `WBP_HUDScreen_C > WBP_DepthMeter (WBP_DepthMeter_C)`
+- no current depth attribute or pawn property, value is read back from the first digit text inside the meter
+- `SN2PlayerCharacter.SN2Depth_*` are fixed band limits (25 / 50 / 100 / 500 / 1500 / 3000 / 5000), not the current depth
+
+## compass
+
+- `WBP_HUDScreen_C > WBP_Compass (WBP_Compass_C)`, separate from the depth meter
+- tree: `SizeBox_0 > Overlay_0 > Border_0 + SN2CompassStrip + Center`
+- fading only `SN2CompassStrip` left `Border_0` / `Center` up; fade `Overlay_0`, then `Hidden` on outer as backup
+- peek / pda only, no idle show
+
+## resonator reticle
+
+- `WBP_MainScreen_C > WBP_SonicResonatorReticle_C` (created on first equip), idle `vis=0 op=1`
+- charge signal: `Sonic_side_left` / `Sonic_side_right` / `Arrow` go `Collapsed (1) -> SelfHitTestInvisible (4)`
+- `Reticle_Center` stays Visible while equipped; hide whole reticle unless charging
+- animations exist on the widget (`ReticleGrowth`, `ReticleColor`), ignore for v1
+
+## base power
+
+- `WBP_TopHud_C > WBP_HUD_BasePower (WBP_HUD_BasePower_C)`
+- game collapses `MainOverlay` when not near a base (`vis=1`), shows it in base (`vis=4`)
+- activity texts: `PowerGenerationText`, `PowerDrainText`, `StorageCapacity_Numbers`
+- hide while those stay unchanged; show on any text change
+
+## team list (multiplayer)
+
+- `WBP_TopHud_C > WBP_TeamWidget (WBP_TeamWidget_C) > TeamMemberEntries > WBP_TeamMember_C`
+- per member: `PlayerName`, `Platform` (xbox / pc icon), `SignalStrength`, `Icon_Health`, `Icon_Oxygen`, `DownedRoot`, `Audio`
+
+## crosshair
+
+- not found yet, no reticle / crosshair user widget in `WBP_HUDScreen_C`'s direct children
+- tool reticles exist separately (`WBP_SonicResonatorReticle_C` under `WBP_MainScreen_C`, created on first equip)
+- *todo*: dump the `WBP_HUDScreen_C` tree and diff while charging the resonator
 
 ## pda / menus (force show)
 

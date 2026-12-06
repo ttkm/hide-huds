@@ -16,7 +16,7 @@ local function toolKey(pawn)
 end
 
 function quickslots.enabled()
-    return config.Enabled and config.Widgets.Quickslots
+    return config.Widgets.Quickslots
 end
 
 function quickslots.tick(dt, ctx)

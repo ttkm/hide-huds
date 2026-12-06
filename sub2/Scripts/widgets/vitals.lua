@@ -109,7 +109,7 @@ function vitals.new(name)
 	end
 
 	function self.enabled()
-		return config.Enabled and config.Widgets[name]
+		return config.Widgets[name]
 	end
 
 	function self.tick(dt, ctx)
