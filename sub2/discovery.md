@@ -114,3 +114,10 @@ hud: `WBP_TopHud_C > WBP_HUD_RadialBars (WBP_HUD_RadialBars_C)`, one `WBP_Radial
 
 - `UWEGameplayPlayerController.TimeSinceLastActionTriggered` resets on any input, possible generic activity source later
 - `K2_GetComponentsByClass` returned nothing on the pawn, components were not listed (not needed)
+
+## tadpole / seafrog gauges
+
+- root: `WBP_TadpoleHUD_C` under `/Game/Blueprints/UI/Vehicle/` (live Transient while piloting)
+- bars: `WBP_Tadpole_Attribute_RadialBar_C` named `WBP_Tadpole_Attribute_Health`, `WBP_Tadpole_Attribute_Energy`
+- seafrog chassis adds heat/overheat radial (same class; name contains Heat/Temperature/Overheat) — textures `T_UI_Tadpole_HeatBar*`
+- HideHud: fade each bar while full+stable; show `TadpoleIdleSeconds` (default 6) on change; heat treats empty/cool as full

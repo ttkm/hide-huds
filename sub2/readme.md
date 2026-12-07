@@ -8,6 +8,7 @@
 | hotbar | switching slots or pressing hotbar keys |
 | health, food, water, oxygen, depth | below a certain threshold, see [config](#config) |
 | center crosshair | any tool in hand + standing still for `StillSeconds` |
+| tadpole health / battery / heat | below full, or for `TadpoleIdleSeconds` after a change |
 
 ## config
 
@@ -22,6 +23,7 @@ widgets that will be hidden by default consist of:
 - `Background`*
 - `Depth`
 - `Quickslot`
+- `Tadpole`
 
 > *`Background` means the dark plate behind the radial bars for food, oxygen, thirst; health
 

@@ -18,6 +18,7 @@ local widgets = {
     (require("widgets.basepower")),
     (require("widgets.reticle")),
     (require("widgets.toolhints")),
+    (require("widgets.tadpole")),
 }
 
 -- clamp so a loading hitch doesnt skip a whole fade or idle timer

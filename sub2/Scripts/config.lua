@@ -16,11 +16,14 @@ return {
 		BasePower = true,
 		Reticle = true,
 		ToolHints = true,
+		Tadpole = true,
 	},
 	TickFrames = 1,
 	IdleSeconds = 3,
 	-- tool keybind prompts (e.g. Toggle Lights) fade after this many seconds
 	PromptIdleSeconds = 3,
+	-- tadpole / seafrog gauges stay up this long after a value change
+	TadpoleIdleSeconds = 6,
 	-- seconds standing still (no mouse look) before center crosshair appears
 	ReticleStillSeconds = 2,
 	ReticleFadeInSeconds = 0.45,
