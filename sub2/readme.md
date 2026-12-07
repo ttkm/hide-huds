@@ -10,9 +10,51 @@
 | center crosshair | any tool in hand + standing still for `StillSeconds` |
 | tadpole health / battery / heat | below full, or for `TadpoleIdleSeconds` after a change |
 
+## requirements
+
+[ue4ss](https://www.nexusmods.com/subnautica2/mods/36) is required. `dwmapi.dll` must sit next to `Subnautica2-Win64-Shipping.exe`:
+
+```console
+Subnautica2/Subnautica2/Binaries/Win64/
+├── Subnautica2-Win64-Shipping.exe
+├── dwmapi.dll
+└── ue4ss
+    └── Mods
+        └── SaveMyOled
+            └── Scripts
+                ├── widgets
+                ├── config.lua
+                ├── context.lua
+                ├── hud.lua
+                └── main.lua
+```
+
+make sure that `mods.txt` (`Subnautica2/Binaries/Win64/ue4ss/Mods/`) includes the mod:
+
+```console
+CheatManagerEnablerMod : 0
+ConsoleCommandsMod : 0
+ConsoleEnablerMod : 0
+SplitScreenMod : 0
+LineTraceMod : 0
+BPML_GenericFunctions : 0
+BPModLoaderMod : 1
+SaveMyOled : 1
+; Built-in keybinds, do not move up!
+Keybinds : 1
+```
+
+or create an empty `enabled.txt` inside the `SaveMyOled` directory if load order doesn't matter:
+
+```console
+ue4ss/Mods/SaveMyOled
+├── Scripts
+└── enabled.txt
+```
+
 ## config
 
-you may find the configuration in `/Subnautica2/Subnautica2/Binaries/Win64/ue4ss/Mods/SaveMyOled/Scripts/config.lua` - restart the game after changing values (or via `ue4ss` ingame through the "reload mods" button)
+you may find the configuration in `Subnautica2/Subnautica2/Binaries/Win64/ue4ss/Mods/SaveMyOled/Scripts/config.lua` - restart the game after changing values (or via `ue4ss` ingame through the "reload mods" button)
 
 widgets that will be hidden by default consist of:
 - `BuildNumber`
