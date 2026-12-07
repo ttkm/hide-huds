@@ -5,7 +5,8 @@ local config = require("config")
 --   WBP_SonicResonatorReticle / Reticle_Center (resonator widget, created on first equip)
 --   WBP_HoverTargetInfo.InteractionIcon (generic center mark)
 --   WBP_ProximityTextPopup.ReticleOverlay Circle/CircleStroke
--- hidden while looking; show only after standing still for StillSeconds
+-- resonator: always visible while held (incl. charging), no look fade
+-- other tools: hidden while looking; show after standing still for StillSeconds
 local reticle = {}
 
 local fadeState = { name = "Reticle" }
@@ -62,6 +63,13 @@ end
 
 local function hasTool(ctx)
 	return toolInfo(ctx) ~= nil
+end
+
+local function isResonator(toolName)
+	if not toolName then
+		return false
+	end
+	return toolName:find("SonicResonator", 1, true) ~= nil
 end
 
 local function sonicRoot()
@@ -248,6 +256,7 @@ function reticle.tick(dt, ctx)
 
 	local armed = hasTool(ctx)
 	local _, toolName = toolInfo(ctx)
+	local resonator = isResonator(toolName)
 
 	if armed and not wasArmed then
 		stillTimer = 0
@@ -277,16 +286,25 @@ function reticle.tick(dt, ctx)
 		return
 	end
 
-	-- moving look: reset still clock, stay hidden. still: count up to StillSeconds then show.
-	-- resonator charge does not bypass — still need look settled.
+	-- resonator held: always full visible (holding + charging), no still/look fade
+	if resonator or ctx.force then
+		stillTimer = stillSeconds()
+		lastPitch, lastYaw = nil, nil
+		fadeState.alpha = 1
+		for _, w in ipairs(targets) do
+			setShown(w, 1)
+		end
+		return
+	end
+
+	-- other tools: look resets still clock; after StillSeconds settled, show
 	if lookMoved(ctx) then
 		stillTimer = 0
 	else
 		stillTimer = math.min(stillSeconds(), stillTimer + dt)
 	end
 
-	local show = ctx.force or stillTimer >= stillSeconds()
-	-- fade primary = sonic root if present, else first target
+	local show = stillTimer >= stillSeconds()
 	local fadeTarget = sonic or targets[1]
 	if show then
 		hud.fade(fadeState, fadeTarget, true, dt, fadeInSeconds(), fadeOutSeconds())
