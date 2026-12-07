@@ -15,9 +15,12 @@ return {
 		Compass = true,
 		BasePower = true,
 		Reticle = true,
+		ToolHints = true,
 	},
 	TickFrames = 1,
 	IdleSeconds = 3,
+	-- tool keybind prompts (e.g. Toggle Lights) fade after this many seconds
+	PromptIdleSeconds = 3,
 	-- seconds standing still (no mouse look) before center crosshair appears
 	ReticleStillSeconds = 2,
 	ReticleFadeInSeconds = 0.45,
