@@ -6,7 +6,7 @@ local config = require("config")
 --   WBP_HoverTargetInfo.InteractionIcon (generic center mark)
 --   WBP_ProximityTextPopup.ReticleOverlay Circle/CircleStroke
 -- resonator: always visible while held (incl. charging), no look fade
--- other tools: hidden while looking; show after standing still for StillSeconds
+-- empty hands / other tools: hidden while looking; show after standing still for StillSeconds
 local reticle = {}
 
 local fadeState = { name = "Reticle" }
@@ -262,6 +262,9 @@ function reticle.tick(dt, ctx)
 		stillTimer = 0
 		toolLog = false
 	end
+	if not armed and wasArmed then
+		stillTimer = 0
+	end
 	if armed and not toolLog and toolName then
 		toolLog = true
 		hud.log("reticle tool " .. toolName)
@@ -270,21 +273,6 @@ function reticle.tick(dt, ctx)
 		toolLog = false
 	end
 	wasArmed = armed
-
-	-- empty handed: leave generic interact reticle to game; only collapse sonic if present
-	if not armed and not ctx.force then
-		stillTimer = 0
-		lastPitch, lastYaw = nil, nil
-		if hud.valid(sonic) then
-			setHidden(sonic)
-			local sc = sonicCenter(sonic)
-			if sc then
-				setHidden(sc)
-			end
-		end
-		hud.unfade(fadeState)
-		return
-	end
 
 	-- resonator held: always full visible (holding + charging), no still/look fade
 	if resonator or ctx.force then
@@ -297,7 +285,7 @@ function reticle.tick(dt, ctx)
 		return
 	end
 
-	-- other tools: look resets still clock; after StillSeconds settled, show
+	-- empty hands + other tools: look resets still clock; after StillSeconds settled, show
 	if lookMoved(ctx) then
 		stillTimer = 0
 	else
