@@ -40,10 +40,11 @@ end
 local function findLive(className, filters, anyPath)
     local all = FindAllOf(className)
     if not all then return nil end
-    for _, o in ipairs(all) do
+    -- pairs: FindAllOf is not always a dense ipairs array in UE4SS
+    for _, o in pairs(all) do
         if hud.valid(o) then
             local name = o:GetFullName()
-            if (anyPath or name:find("/Engine/Transient.", 1, true)) and matches(name, filters) then
+            if (anyPath or name:find("Transient", 1, true)) and matches(name, filters) then
                 return o
             end
         end
@@ -164,13 +165,19 @@ local function setOpacity(w, v)
 end
 
 -- opacity based hide with a fade, visibility is left to the game
-function hud.fade(state, w, show, dt)
+-- optional fadeIn / fadeOut override per widget (seconds)
+function hud.fade(state, w, show, dt, fadeIn, fadeOut)
     if state.widget ~= w then
-        state.widget, state.alpha, state.applied = w, 1, nil
-        state.original = getOpacity(w) or 1
+        state.widget, state.alpha, state.applied = w, show and 1 or 0, nil
+        local op = getOpacity(w)
+        -- never lock original at ~0 or show can never recover
+        state.original = (type(op) == "number" and op > 0.05) and op or 1
+    end
+    if show and (not state.original or state.original < 0.05) then
+        state.original = 1
     end
     local target = show and 1 or 0
-    local duration = show and config.FadeInSeconds or config.FadeOutSeconds
+    local duration = show and (fadeIn or config.FadeInSeconds) or (fadeOut or config.FadeOutSeconds)
     if not duration or duration <= 0 then
         state.alpha = target
     elseif state.alpha < target then
@@ -181,12 +188,14 @@ function hud.fade(state, w, show, dt)
 
     local wanted = state.original * state.alpha
     local current = getOpacity(w)
-    if current == nil then return end
-    if state.applied and math.abs(current - state.applied) > 0.001 then
+    if current ~= nil and state.applied and math.abs(current - state.applied) > 0.001 then
         state.fights = (state.fights or 0) + 1
         hud.debug(state.name .. " opacity reset by game (" .. state.fights .. ")")
     end
-    if math.abs(current - wanted) > 0.001 then setOpacity(w, wanted) end
+    -- always write; GetRenderOpacity can fail on some widgets
+    if current == nil or math.abs(current - wanted) > 0.001 then
+        setOpacity(w, wanted)
+    end
     state.applied = wanted
 end
 

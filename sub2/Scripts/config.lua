@@ -18,6 +18,10 @@ return {
 	},
 	TickFrames = 1,
 	IdleSeconds = 3,
+	-- seconds standing still (no mouse look) before center crosshair appears
+	ReticleStillSeconds = 2,
+	ReticleFadeInSeconds = 0.45,
+	ReticleFadeOutSeconds = 0.5,
 	PowerIdleSeconds = 10,
 	FadeInSeconds = 0.15,
 	FadeOutSeconds = 0.35,
