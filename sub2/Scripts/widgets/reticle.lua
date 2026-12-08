@@ -111,6 +111,11 @@ local function sonicCenter(w)
 	end
 end
 
+-- pointing-finger / use prompt lives on HoverTargetInfo (InteractionIcon brush)
+local function hoverTarget()
+	return hud.get("HoverTarget", "WBP_HoverTargetInfo_C", "WBP_HUDScreen_C")
+end
+
 -- generic center mark used while any tool is out
 local function interactionIcon()
 	return hud.get("ReticleInteract", "Image", { "WBP_HoverTargetInfo", ".InteractionIcon" })
@@ -176,6 +181,8 @@ local function collectTargets()
 	-- named binds only — never FindAllOf("Image") (GPU hang / TDR risk)
 	add(sonic)
 	add(sonicCenter(sonic))
+	-- whole hover target (finger + prompts); icon alone as fallback
+	add(hoverTarget())
 	add(interactionIcon())
 	local prox = proximityReticle()
 	add(prox)
@@ -273,6 +280,17 @@ function reticle.tick(dt, ctx)
 		toolLog = false
 	end
 	wasArmed = armed
+
+	-- fabricator / builder / cursor menus: never accumulate still-time, hide hand + crosshair
+	if ctx.busy then
+		stillTimer = 0
+		lastPitch, lastYaw = nil, nil
+		fadeState.alpha = 0
+		for _, w in ipairs(targets) do
+			setHidden(w)
+		end
+		return
+	end
 
 	-- resonator held: always full visible (holding + charging), no still/look fade
 	if resonator or ctx.force then

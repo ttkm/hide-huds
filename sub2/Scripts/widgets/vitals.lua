@@ -127,7 +127,7 @@ function vitals.new(name)
 			end
 			last = frac
 		end
-		if timer > 0 then
+		if timer > 0 and not ctx.busy then
 			timer = timer - dt
 		end
 		-- unknown value shows, never hide blind

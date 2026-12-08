@@ -51,7 +51,7 @@ function quickslots.tick(dt, ctx)
 		lastTool, lastPawn = tool, ctx.pawnPath
 	end
 
-	if timer > 0 then
+	if timer > 0 and not ctx.busy then
 		timer = timer - dt
 	end
 	hud.fade(state, w, ctx.force or timer > 0, dt)

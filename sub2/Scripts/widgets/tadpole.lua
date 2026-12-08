@@ -139,7 +139,7 @@ function tadpole.tick(dt, ctx)
 			st.source = "none"
 		end
 
-		if st.timer > 0 then
+		if st.timer > 0 and not ctx.busy then
 			st.timer = st.timer - dt
 		end
 

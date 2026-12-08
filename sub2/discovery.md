@@ -100,6 +100,12 @@ hud: `WBP_TopHud_C > WBP_HUD_RadialBars (WBP_HUD_RadialBars_C)`, one `WBP_Radial
 - tool reticles exist separately (`WBP_SonicResonatorReticle_C` under `WBP_MainScreen_C`, created on first equip)
 - *todo*: dump the `WBP_HUDScreen_C` tree and diff while charging the resonator
 
+## busy menus (pause idle / hide still-reticle)
+
+- `ctx.busy` when mouse cursor shown (`bShowMouseCursor`) or known screens active: PDA, fabricator, builder, item exchange, refund, biolab, bioreactor
+- pointing finger = `WBP_HoverTargetInfo` / `InteractionIcon` (world use prompt); hide whole HoverTargetInfo while busy so fabricator craft UI stays clean
+- idle timers (hotbar, prompts, vitals pulse, base power, tadpole) pause while busy so they dont finish in the background
+
 ## pda / menus (force show)
 
 - `WBP_PDAScreen_C` gets created on first open and stays alive after closing, vis unchanged, so existence is not a signal
