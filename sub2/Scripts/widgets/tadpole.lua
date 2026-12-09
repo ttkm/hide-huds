@@ -1,28 +1,28 @@
 local hud = require("hud")
 local config = require("config")
 
--- tadpole / seafrog chassis gauges (health, battery, optional heat)
--- hide while full and stable; any change keeps them up for TadpoleIdleSeconds
--- heat bar only exists on seafrog chassis; cool/empty counts as "full"
+-- tadpole / seafrog chassis gauges
+-- health + battery radials; seafrog Overheating overlay (HeatIcon + HeatBar)
 local tadpole = {}
 
 local FULL_EPS = 0.01
 local RISE = 0.005
 local DROP = 0.005
+local HEAT_RISE = 0.015
 
 local BAR_KINDS = {
 	{ key = "Health", match = "Attribute_Health", highFull = true },
 	{ key = "Energy", match = "Attribute_Energy", highFull = true },
-	{ key = "Heat", match = "Attribute_Heat", highFull = false },
-	{ key = "Temperature", match = "Attribute_Temperature", highFull = false },
-	{ key = "Overheat", match = "Attribute_Overheat", highFull = false },
-	{ key = "Overheating", match = "Attribute_Overheating", highFull = false },
 }
 
 local states = {}
 
 local function idleSeconds()
-	return config.TadpoleIdleSeconds or 6
+	return config.TadpoleIdleSeconds or config.IdleSeconds or 3
+end
+
+local function heatCoolSeconds()
+	return config.TadpoleHeatCoolSeconds or 1.5
 end
 
 local function kindFor(path)
@@ -32,9 +32,7 @@ local function kindFor(path)
 		end
 	end
 	local leaf = path:match("([^%.]+)$") or "TadpoleBar"
-	-- heat-ish name without Attribute_ prefix still inverts full
-	local highFull = not leaf:find("[Hh]eat") and not leaf:find("[Tt]emp") and not leaf:find("[Oo]verheat")
-	return { key = leaf, match = leaf, highFull = highFull }
+	return { key = leaf, match = leaf, highFull = true }
 end
 
 local function isFull(kind, frac)
@@ -45,6 +43,68 @@ local function isFull(kind, frac)
 		return frac >= 1 - FULL_EPS
 	end
 	return frac <= FULL_EPS
+end
+
+local function childNamed(root, name)
+	if not hud.valid(root) then
+		return nil
+	end
+	local ok, w = pcall(function()
+		return root[name]
+	end)
+	if ok and hud.valid(w) then
+		return w
+	end
+	ok, w = pcall(function()
+		local tree = root.WidgetTree
+		return tree and tree[name]
+	end)
+	if ok and hud.valid(w) then
+		return w
+	end
+	return nil
+end
+
+local function leafName(w)
+	local ok, full = pcall(function()
+		return w:GetFullName()
+	end)
+	if ok and type(full) == "string" then
+		return full:match("([^%.%s]+)$")
+	end
+	return nil
+end
+
+local function findChild(root, want, depth)
+	depth = depth or 0
+	if not hud.valid(root) or depth > 8 then
+		return nil
+	end
+	local direct = childNamed(root, want)
+	if direct then
+		return direct
+	end
+	if not hud.isA(root, "/Script/UMG.PanelWidget") then
+		return nil
+	end
+	local ok, count = pcall(function()
+		return root:GetChildrenCount()
+	end)
+	for i = 0, (ok and count or 0) - 1 do
+		local okc, child = pcall(function()
+			return root:GetChildAt(i)
+		end)
+		if okc and hud.valid(child) then
+			if leafName(child) == want then
+				return child
+			end
+			local nested = findChild(child, want, depth + 1)
+			if nested then
+				return nested
+			end
+		end
+	end
+	return nil
 end
 
 local function readFrac(bar)
@@ -80,7 +140,60 @@ local function readFrac(bar)
 	return n
 end
 
--- live attribute radials only (blueprint templates live under /Game/)
+local function readOverheatFrac()
+	local set = hud.get("TadpoleOverheatSet", "UWEOverheatingAttributeSet", "BP_Tadpole", { anyPath = true })
+	if not set then
+		return nil
+	end
+	local ok, frac = pcall(function()
+		local cur = set.Overheating.CurrentValue
+		local max = set.MaxOverheating.CurrentValue
+		if type(cur) ~= "number" or type(max) ~= "number" or max <= 0 then
+			return nil
+		end
+		return cur / max
+	end)
+	if ok then
+		return frac
+	end
+	return nil
+end
+
+-- one live Overheating overlay (skip game-collapsed copies)
+local function liveHeatOverlay()
+	local all = FindAllOf("WBP_TadpoleHUD_C")
+	if not all then
+		return nil
+	end
+	for _, o in pairs(all) do
+		if hud.valid(o) then
+			local path = o:GetFullName()
+			if path:find("Transient", 1, true) then
+				local over = childNamed(o, "Overheating") or findChild(o, "Overheating")
+				if over then
+					local vis = hud.getVisibility(over)
+					if vis ~= hud.Collapsed and vis ~= hud.Hidden then
+						return over
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- old builds zeroed HeatIcon/HeatBar; parent fade then only shows black Container
+local function unlockHeatChildren(over)
+	for _, name in ipairs({ "HeatIcon", "HeatBar", "Container" }) do
+		local w = findChild(over, name)
+		if w then
+			pcall(function()
+				w:SetRenderOpacity(1)
+			end)
+		end
+	end
+end
+
 local function liveBars()
 	local out = {}
 	local all = FindAllOf("WBP_Tadpole_Attribute_RadialBar_C")
@@ -107,45 +220,72 @@ local function stateFor(key)
 	return s
 end
 
+local function tickGauge(key, widget, kind, frac, dt, ctx, seen, opts)
+	seen[key] = true
+	local st = stateFor(key)
+	opts = opts or {}
+
+	if frac ~= nil then
+		if st.source ~= "value" then
+			hud.debug("tadpole " .. key .. " value source: value")
+			st.source = "value"
+		end
+		if opts.heat then
+			-- stay up whole cool-down; when it hits empty, hold HeatCoolSeconds more
+			if st.last == nil then
+				if frac > FULL_EPS then
+					st.timer = heatCoolSeconds()
+				end
+			elseif st.last > FULL_EPS and frac <= FULL_EPS then
+				st.timer = heatCoolSeconds()
+				hud.debug("tadpole heat cool hold: " .. tostring(heatCoolSeconds()) .. "s")
+			elseif (frac - st.last) >= HEAT_RISE then
+				hud.debug("tadpole heat rose: " .. string.format("%.3f", frac))
+			end
+		elseif st.last ~= nil then
+			local d = frac - st.last
+			if d > RISE or d < -DROP then
+				st.timer = idleSeconds()
+				hud.debug("tadpole " .. key .. " changed: " .. string.format("%.3f", frac))
+			end
+		end
+		st.last = frac
+	elseif st.source ~= "none" then
+		hud.debug("tadpole " .. key .. " value source: none")
+		st.source = "none"
+	end
+
+	if st.timer > 0 and not ctx.busy then
+		st.timer = st.timer - dt
+	end
+
+	local show
+	if opts.heat then
+		-- visible while any heat left, plus short hold after empty
+		local hot = frac ~= nil and frac > FULL_EPS
+		show = ctx.force or hot or st.timer > 0
+	else
+		show = ctx.force or st.timer > 0 or frac == nil or not isFull(kind, frac)
+	end
+	hud.fade(st.fade, widget, show, dt)
+end
+
 function tadpole.enabled()
 	return config.Widgets.Tadpole
 end
 
 function tadpole.tick(dt, ctx)
-	local bars = liveBars()
 	local seen = {}
 
-	for _, bar in ipairs(bars) do
-		local key = bar.kind.key
-		seen[key] = true
-		local st = stateFor(key)
-		local frac = readFrac(bar.widget)
+	for _, bar in ipairs(liveBars()) do
+		tickGauge(bar.kind.key, bar.widget, bar.kind, readFrac(bar.widget), dt, ctx, seen)
+	end
 
-		if frac ~= nil then
-			if st.source ~= "value" then
-				hud.debug("tadpole " .. key .. " value source: value")
-				st.source = "value"
-			end
-			if st.last ~= nil then
-				local d = frac - st.last
-				if d > RISE or d < -DROP then
-					st.timer = idleSeconds()
-					hud.debug("tadpole " .. key .. " changed: " .. string.format("%.3f", frac))
-				end
-			end
-			st.last = frac
-		elseif st.source ~= "none" then
-			hud.debug("tadpole " .. key .. " value source: none")
-			st.source = "none"
-		end
-
-		if st.timer > 0 and not ctx.busy then
-			st.timer = st.timer - dt
-		end
-
-		-- unknown keeps visible; not-full stays up; change pulse uses timer
-		local show = ctx.force or st.timer > 0 or frac == nil or not isFull(bar.kind, frac)
-		hud.fade(st.fade, bar.widget, show, dt)
+	local over = liveHeatOverlay()
+	if over then
+		unlockHeatChildren(over)
+		local heatKind = { key = "Heat", highFull = false }
+		tickGauge("Heat", over, heatKind, readOverheatFrac(), dt, ctx, seen, { heat = true })
 	end
 
 	for key, st in pairs(states) do

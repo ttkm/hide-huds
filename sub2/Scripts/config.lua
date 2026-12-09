@@ -1,5 +1,4 @@
--- configuration for each field may be found
--- here: <https://github.com/vahrina/hide-huds/tree/main/sub2>
+-- docs: <https://github.com/vahrina/hide-huds/tree/main/sub2>
 return {
 	Widgets = {
 		BuildNumber = true,
@@ -20,11 +19,9 @@ return {
 	},
 	TickFrames = 1,
 	IdleSeconds = 3,
-	-- tool keybind prompts (e.g. Toggle Lights) fade after this many seconds
 	PromptIdleSeconds = 3,
-	-- tadpole / seafrog gauges stay up this long after a value change
-	TadpoleIdleSeconds = 6,
-	-- seconds standing still (no mouse look) before center crosshair appears
+	TadpoleIdleSeconds = 3,
+	TadpoleHeatCoolSeconds = 1.5,
 	ReticleStillSeconds = 2,
 	ReticleFadeInSeconds = 0.45,
 	ReticleFadeOutSeconds = 0.5,
