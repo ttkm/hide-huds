@@ -2,7 +2,7 @@ local hud = require("hud")
 local config = require("config")
 
 -- base power / battery panel (generation, drain, storage)
--- shows when any of those numbers change, fades after PowerIdleSeconds
+-- shows when any of those numbers change, fades after PowerIdle
 local basepower = {}
 
 local TEXT_NAMES = { "PowerGenerationText", "PowerDrainText", "StorageCapacity_Numbers" }
@@ -48,13 +48,13 @@ function basepower.tick(dt, ctx)
 	end
 	-- first bind: show once so it doesnt just vanish on load into a base
 	if fadeState.widget ~= w then
-		timer = config.PowerIdleSeconds or config.IdleSeconds
+		timer = config.PowerIdle or config.Idle
 	end
 
 	local sig = signature(w)
 	if sig ~= nil then
 		if lastSig ~= nil and sig ~= lastSig then
-			timer = config.PowerIdleSeconds or config.IdleSeconds
+			timer = config.PowerIdle or config.Idle
 			hud.debug("base power changed: " .. sig)
 		end
 		lastSig = sig

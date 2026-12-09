@@ -19,15 +19,15 @@ local LOOK_EPS = 2.5 -- degrees; ignore swim/camera bob
 
 -- seconds of no look before crosshair appears
 local function stillSeconds()
-	return config.ReticleStillSeconds or config.ReticleIdleSeconds or 2
+	return config.ReticleStill or 2
 end
 
 local function fadeInSeconds()
-	return config.ReticleFadeInSeconds or 0.45
+	return config.ReticleFadeIn or 0.45
 end
 
 local function fadeOutSeconds()
-	return config.ReticleFadeOutSeconds or config.FadeOutSeconds or 0.5
+	return config.ReticleFadeOut or config.FadeOut or 0.5
 end
 
 local function num(v)

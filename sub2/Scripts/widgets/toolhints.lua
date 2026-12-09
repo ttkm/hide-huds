@@ -2,7 +2,7 @@ local hud = require("hud")
 local config = require("config")
 
 -- tool keybind prompts under HoverTargetInfo (e.g. "Toggle Lights (…)")
--- show on tool equip / peek / pda; fade after PromptIdleSeconds
+-- show on tool equip / peek / pda; fade after PromptIdle
 local toolhints = {}
 
 local state = { name = "ToolHints" }
@@ -10,7 +10,7 @@ local lastTool, lastPawn
 local timer = 0
 
 local function idleSeconds()
-	return config.PromptIdleSeconds or config.IdleSeconds or 3
+	return config.PromptIdle or config.Idle or 3
 end
 
 local function toolKey(pawn)

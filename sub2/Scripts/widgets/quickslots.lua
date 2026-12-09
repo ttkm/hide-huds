@@ -1,7 +1,7 @@
 local hud = require("hud")
 local config = require("config")
 
--- quickslot bar, shows when the equipped tool changes, fades after IdleSeconds
+-- quickslot bar, shows when the equipped tool changes, fades after Idle
 local quickslots = {}
 
 local state = { name = "Quickslots" }
@@ -39,14 +39,14 @@ function quickslots.tick(dt, ctx)
 	end
 	-- show once on bind so the bar doesnt just vanish on load
 	if state.widget ~= w then
-		timer = config.IdleSeconds
+		timer = config.Idle
 	end
 
 	if ctx.pawn then
 		local tool = toolKey(ctx.pawn)
 		-- a new pawn (load, respawn) is a fresh baseline, not a switch
 		if ctx.pawnPath == lastPawn and tool ~= lastTool then
-			timer = config.IdleSeconds
+			timer = config.Idle
 		end
 		lastTool, lastPawn = tool, ctx.pawnPath
 	end

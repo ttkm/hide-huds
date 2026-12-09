@@ -122,7 +122,7 @@ function vitals.new(name)
 			if last ~= nil then
 				local d = frac - last
 				if d > RISE or (d < -DROP and not def.ignoreDrops) then
-					timer = config.IdleSeconds
+					timer = config.Idle
 				end
 			end
 			last = frac

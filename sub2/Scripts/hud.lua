@@ -177,7 +177,7 @@ function hud.fade(state, w, show, dt, fadeIn, fadeOut)
         state.original = 1
     end
     local target = show and 1 or 0
-    local duration = show and (fadeIn or config.FadeInSeconds) or (fadeOut or config.FadeOutSeconds)
+    local duration = show and (fadeIn or config.FadeIn) or (fadeOut or config.FadeOut)
     if not duration or duration <= 0 then
         state.alpha = target
     elseif state.alpha < target then

@@ -9,6 +9,7 @@ local FULL_EPS = 0.01
 local RISE = 0.005
 local DROP = 0.005
 local HEAT_RISE = 0.015
+local HEAT_PARTS = { "HeatIcon", "HeatBar", "Container" }
 
 local BAR_KINDS = {
 	{ key = "Health", match = "Attribute_Health", highFull = true },
@@ -18,22 +19,16 @@ local BAR_KINDS = {
 local states = {}
 
 local function idleSeconds()
-	return config.TadpoleIdleSeconds or config.IdleSeconds or 3
+	return config.TadpoleIdle or config.Idle or 3
 end
 
-local function heatCoolSeconds()
-	return config.TadpoleHeatCoolSeconds or 1.5
+local function gaugeFadeIn()
+	return config.TadpoleFadeIn or 0.4
 end
 
-local function heatFadeIn()
-	return config.TadpoleHeatFadeInSeconds or 0.4
+local function gaugeFadeOut()
+	return config.TadpoleFadeOut or 1.0
 end
-
-local function heatFadeOut()
-	return config.TadpoleHeatFadeOutSeconds or 1.0
-end
-
-local HEAT_PARTS = { "HeatIcon", "HeatBar", "Container" }
 
 -- smoothstep: less snap than linear opacity
 local function ease(t)
@@ -180,39 +175,42 @@ local function readOverheatFrac()
 	return nil
 end
 
-local function cacheHeatParts(st, over)
+local function cacheParts(st, root, names)
 	st.parts = {}
-	for _, name in ipairs(HEAT_PARTS) do
-		st.parts[name] = findChild(over, name)
+	for _, name in ipairs(names) do
+		st.parts[name] = findChild(root, name)
 	end
 end
 
-local function applyHeatVisual(st, over, a)
+-- heat: fade sibling parts (avoid UMG multiply) + fight Collapsed
+-- radial: fade widget root
+local function applyVisual(st, w, a)
 	local visual = ease(a)
-	-- parent stays opaque; fade sibling parts (no UMG multiply)
-	pcall(function()
-		over:SetRenderOpacity(1)
-	end)
-	if not st.parts then
-		cacheHeatParts(st, over)
-	end
-	for name, w in pairs(st.parts) do
-		if not hud.valid(w) then
-			st.parts[name] = findChild(over, name)
-			w = st.parts[name]
+	if st.parts then
+		pcall(function()
+			w:SetRenderOpacity(1)
+		end)
+		for name, part in pairs(st.parts) do
+			if not hud.valid(part) then
+				st.parts[name] = findChild(w, name)
+				part = st.parts[name]
+			end
+			if part then
+				pcall(function()
+					part:SetRenderOpacity(visual)
+				end)
+			end
 		end
-		if w then
-			pcall(function()
-				w:SetRenderOpacity(visual)
-			end)
+		if a > 0.02 then
+			local vis = hud.getVisibility(w)
+			if vis == hud.Collapsed or vis == hud.Hidden then
+				hud.setVisibility(w, hud.SelfHitTestInvisible)
+			end
 		end
-	end
-	-- game Collapses overlay at empty — hold it open while we still fade
-	if a > 0.02 then
-		local vis = hud.getVisibility(over)
-		if vis == hud.Collapsed or vis == hud.Hidden then
-			hud.setVisibility(over, hud.SelfHitTestInvisible)
-		end
+	else
+		pcall(function()
+			w:SetRenderOpacity(visual)
+		end)
 	end
 end
 
@@ -243,19 +241,20 @@ local function liveHeatOverlay()
 	return nil
 end
 
-local function fadeHeat(st, over, show, dt)
-	if st.fade.widget ~= over then
+local function fadeGauge(st, w, show, dt, partNames)
+	if st.fade.widget ~= w then
 		local keep = st.fade.alpha
-		st.fade.widget = over
+		st.fade.widget = w
 		st.parts = nil
-		-- keep lerp across rebind; only seed on first bind
 		if keep == nil then
 			st.fade.alpha = show and 1 or 0
 		end
-		cacheHeatParts(st, over)
+		if partNames then
+			cacheParts(st, w, partNames)
+		end
 	end
 	local target = show and 1 or 0
-	local duration = show and heatFadeIn() or heatFadeOut()
+	local duration = show and gaugeFadeIn() or gaugeFadeOut()
 	local a = st.fade.alpha
 	if a == nil then
 		a = target
@@ -268,7 +267,7 @@ local function fadeHeat(st, over, show, dt)
 		a = math.max(target, a - dt / duration)
 	end
 	st.fade.alpha = a
-	applyHeatVisual(st, over, a)
+	applyVisual(st, w, a)
 end
 
 local function liveBars()
@@ -301,21 +300,22 @@ local function tickGauge(key, widget, kind, frac, dt, ctx, seen, opts)
 	seen[key] = true
 	local st = stateFor(key)
 	opts = opts or {}
+	local heat = opts.heat
 
 	if frac ~= nil then
 		if st.source ~= "value" then
 			hud.debug("tadpole " .. key .. " value source: value")
 			st.source = "value"
 		end
-		if opts.heat then
-			-- stay up whole cool-down; when it hits empty, hold HeatCoolSeconds more
+		if heat then
+			-- stay up while hot; when empty, hold TadpoleIdle more
 			if st.last == nil then
 				if frac > FULL_EPS then
-					st.timer = heatCoolSeconds()
+					st.timer = idleSeconds()
 				end
 			elseif st.last > FULL_EPS and frac <= FULL_EPS then
-				st.timer = heatCoolSeconds()
-				hud.debug("tadpole heat cool hold: " .. tostring(heatCoolSeconds()) .. "s")
+				st.timer = idleSeconds()
+				hud.debug("tadpole heat cool hold: " .. tostring(idleSeconds()) .. "s")
 			elseif (frac - st.last) >= HEAT_RISE then
 				hud.debug("tadpole heat rose: " .. string.format("%.3f", frac))
 			end
@@ -337,15 +337,12 @@ local function tickGauge(key, widget, kind, frac, dt, ctx, seen, opts)
 	end
 
 	local show
-	if opts.heat then
-		-- visible while any heat left, plus short hold after empty
-		local hot = frac ~= nil and frac > FULL_EPS
-		show = ctx.force or hot or st.timer > 0
-		fadeHeat(st, widget, show, dt)
+	if heat then
+		show = ctx.force or (frac ~= nil and frac > FULL_EPS) or st.timer > 0
 	else
 		show = ctx.force or st.timer > 0 or frac == nil or not isFull(kind, frac)
-		hud.fade(st.fade, widget, show, dt)
 	end
+	fadeGauge(st, widget, show, dt, heat and HEAT_PARTS or nil)
 end
 
 function tadpole.enabled()
@@ -366,7 +363,6 @@ local function hideClimbing()
 			if path:find("Transient", 1, true) then
 				local climb = childNamed(o, "ClimbingAbility") or findChild(o, "ClimbingAbility")
 				if climb then
-					-- claim first instance for restore; force-hide all live copies
 					if climbHide.widget ~= climb and not climbHide.widget then
 						climbHide.widget = climb
 						climbHide.original = hud.getVisibility(climb)
@@ -412,20 +408,19 @@ function tadpole.tick(dt, ctx)
 
 	local over = liveHeatOverlay()
 	if over then
-		local heatKind = { key = "Heat", highFull = false }
-		tickGauge("Heat", over, heatKind, readOverheatFrac(), dt, ctx, seen, { heat = true })
+		tickGauge("Heat", over, { key = "Heat", highFull = false }, readOverheatFrac(), dt, ctx, seen, { heat = true })
 	end
 
 	hideClimbing()
 
 	for key, st in pairs(states) do
 		if not seen[key] then
-			-- finish heat fade-out instead of snapping restore when overlay dropped
-			if key == "Heat" and hud.valid(st.fade.widget) and (st.fade.alpha or 0) > 0.02 then
-				fadeHeat(st, st.fade.widget, false, dt)
+			local heat = key == "Heat"
+			if heat and hud.valid(st.fade.widget) and (st.fade.alpha or 0) > 0.02 then
+				fadeGauge(st, st.fade.widget, false, dt, HEAT_PARTS)
 			else
-				if key == "Heat" and hud.valid(st.fade.widget) then
-					applyHeatVisual(st, st.fade.widget, 1)
+				if heat and hud.valid(st.fade.widget) then
+					applyVisual(st, st.fade.widget, 1)
 				end
 				hud.unfade(st.fade)
 				st.last, st.timer, st.source, st.parts = nil, 0, nil, nil
@@ -435,9 +430,9 @@ function tadpole.tick(dt, ctx)
 end
 
 function tadpole.restore()
-	for key, st in pairs(states) do
-		if key == "Heat" and hud.valid(st.fade.widget) then
-			applyHeatVisual(st, st.fade.widget, 1)
+	for _, st in pairs(states) do
+		if hud.valid(st.fade.widget) and st.parts then
+			applyVisual(st, st.fade.widget, 1)
 		end
 		hud.unfade(st.fade)
 		st.last, st.timer, st.source, st.parts = nil, 0, nil, nil
