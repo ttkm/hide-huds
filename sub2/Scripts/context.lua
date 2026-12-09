@@ -13,6 +13,8 @@ local ctx = {
 	force = false,
 	-- true while a blocking UI is up (fabricator, builder, …): pause idle timers
 	busy = false,
+	-- piloting tadpole / seafrog (pawn swap breaks vital attribute binds)
+	tadpole = false,
 }
 
 local peekKey
@@ -107,6 +109,14 @@ function ctx.update()
 	else
 		ctx.pawn, ctx.pawnPath = nil, nil
 	end
+
+	local tadpole = false
+	if ctx.pawnPath and (ctx.pawnPath:find("Tadpole", 1, true) or ctx.pawnPath:find("Seafrog", 1, true)) then
+		tadpole = true
+	elseif hud.get("TadpoleHUDLive", "WBP_TadpoleHUD_C", "Transient", { interval = 1.0 }) then
+		tadpole = true
+	end
+	ctx.tadpole = tadpole
 
 	local peek = readPeek()
 	if peek ~= ctx.peek then

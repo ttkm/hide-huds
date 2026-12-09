@@ -117,6 +117,13 @@ function vitals.new(name)
 		if not w then
 			return
 		end
+		-- in tadpole, pawn is the vehicle: oxygen attrs miss → nil → would stay up forever
+		if name == "Oxygen" and ctx.tadpole then
+			timer = 0
+			last = nil
+			hud.fade(state, w, ctx.force, dt)
+			return
+		end
 		local frac = fraction(ctx)
 		if frac ~= nil then
 			if last ~= nil then
