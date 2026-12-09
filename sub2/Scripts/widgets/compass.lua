@@ -29,6 +29,18 @@ local function overlay(c)
 	return c
 end
 
+local function unlock(c)
+	hud.apply(visState, c, true, hud.Hidden)
+	local vis = hud.getVisibility(c)
+	-- rebind / missed claim can leave root Hidden with state.hidden == false
+	if vis == hud.Collapsed or vis == hud.Hidden then
+		hud.setVisibility(c, hud.SelfHitTestInvisible)
+		visState.widget = c
+		visState.original = hud.SelfHitTestInvisible
+		visState.hidden = false
+	end
+end
+
 function compass.enabled()
 	return config.Widgets.Compass
 end
@@ -38,13 +50,13 @@ function compass.tick(dt, ctx)
 	if not c then
 		return
 	end
-	local w = overlay(c)
-	if ctx.force then
-		hud.release(visState)
+	local show = ctx.force
+	if show then
+		unlock(c)
 	end
-	hud.fade(fadeState, w, ctx.force, dt)
+	hud.fade(fadeState, overlay(c), show, dt)
 	-- backup: if something still draws, collapse the outer widget once fully faded
-	if not ctx.force and (fadeState.alpha or 0) <= 0 then
+	if not show and (fadeState.alpha or 0) <= 0 then
 		hud.apply(visState, c, false, hud.Hidden)
 	end
 end
