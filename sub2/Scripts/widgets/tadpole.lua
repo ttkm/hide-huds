@@ -352,6 +352,57 @@ function tadpole.enabled()
 	return config.Widgets.Tadpole
 end
 
+-- seafrog climb prompt at bottom — gone forever (icon + black disc)
+local climbHide = { name = "Tadpole.Climb" }
+
+local function hideClimbing()
+	local all = FindAllOf("WBP_TadpoleHUD_C")
+	if not all then
+		return
+	end
+	for _, o in pairs(all) do
+		if hud.valid(o) then
+			local path = o:GetFullName()
+			if path:find("Transient", 1, true) then
+				local climb = childNamed(o, "ClimbingAbility") or findChild(o, "ClimbingAbility")
+				if climb then
+					-- claim first instance for restore; force-hide all live copies
+					if climbHide.widget ~= climb and not climbHide.widget then
+						climbHide.widget = climb
+						climbHide.original = hud.getVisibility(climb)
+						climbHide.hidden = true
+					end
+					local vis = hud.getVisibility(climb)
+					if vis ~= nil and vis ~= hud.Hidden then
+						hud.setVisibility(climb, hud.Hidden)
+					end
+					pcall(function()
+						climb:SetRenderOpacity(0)
+					end)
+					for _, name in ipairs({
+						"Back_3",
+						"Fill_1",
+						"Stroke_1",
+						"Climbing",
+						"Background",
+						"Fill",
+						"Stroke",
+						"CanClimbIcon",
+						"CannotClimbIcon",
+					}) do
+						local part = findChild(climb, name)
+						if part then
+							pcall(function()
+								part:SetRenderOpacity(0)
+							end)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 function tadpole.tick(dt, ctx)
 	local seen = {}
 
@@ -364,6 +415,8 @@ function tadpole.tick(dt, ctx)
 		local heatKind = { key = "Heat", highFull = false }
 		tickGauge("Heat", over, heatKind, readOverheatFrac(), dt, ctx, seen, { heat = true })
 	end
+
+	hideClimbing()
 
 	for key, st in pairs(states) do
 		if not seen[key] then
@@ -389,6 +442,13 @@ function tadpole.restore()
 		hud.unfade(st.fade)
 		st.last, st.timer, st.source, st.parts = nil, 0, nil, nil
 	end
+	if climbHide.hidden and hud.valid(climbHide.widget) then
+		hud.setVisibility(climbHide.widget, climbHide.original or hud.SelfHitTestInvisible)
+		pcall(function()
+			climbHide.widget:SetRenderOpacity(1)
+		end)
+	end
+	climbHide.hidden = false
 end
 
 return tadpole
