@@ -22,6 +22,8 @@ return {
 	PromptIdleSeconds = 3,
 	TadpoleIdleSeconds = 3,
 	TadpoleHeatCoolSeconds = 1.5,
+	TadpoleHeatFadeInSeconds = 0.4,
+	TadpoleHeatFadeOutSeconds = 1.0,
 	ReticleStillSeconds = 2,
 	ReticleFadeInSeconds = 0.45,
 	ReticleFadeOutSeconds = 0.5,

@@ -25,6 +25,27 @@ local function heatCoolSeconds()
 	return config.TadpoleHeatCoolSeconds or 1.5
 end
 
+local function heatFadeIn()
+	return config.TadpoleHeatFadeInSeconds or 0.4
+end
+
+local function heatFadeOut()
+	return config.TadpoleHeatFadeOutSeconds or 1.0
+end
+
+local HEAT_PARTS = { "HeatIcon", "HeatBar", "Container" }
+
+-- smoothstep: less snap than linear opacity
+local function ease(t)
+	if t <= 0 then
+		return 0
+	end
+	if t >= 1 then
+		return 1
+	end
+	return t * t * (3 - 2 * t)
+end
+
 local function kindFor(path)
 	for _, k in ipairs(BAR_KINDS) do
 		if path:find(k.match, 1, true) then
@@ -159,8 +180,48 @@ local function readOverheatFrac()
 	return nil
 end
 
--- one live Overheating overlay (skip game-collapsed copies)
+local function cacheHeatParts(st, over)
+	st.parts = {}
+	for _, name in ipairs(HEAT_PARTS) do
+		st.parts[name] = findChild(over, name)
+	end
+end
+
+local function applyHeatVisual(st, over, a)
+	local visual = ease(a)
+	-- parent stays opaque; fade sibling parts (no UMG multiply)
+	pcall(function()
+		over:SetRenderOpacity(1)
+	end)
+	if not st.parts then
+		cacheHeatParts(st, over)
+	end
+	for name, w in pairs(st.parts) do
+		if not hud.valid(w) then
+			st.parts[name] = findChild(over, name)
+			w = st.parts[name]
+		end
+		if w then
+			pcall(function()
+				w:SetRenderOpacity(visual)
+			end)
+		end
+	end
+	-- game Collapses overlay at empty — hold it open while we still fade
+	if a > 0.02 then
+		local vis = hud.getVisibility(over)
+		if vis == hud.Collapsed or vis == hud.Hidden then
+			hud.setVisibility(over, hud.SelfHitTestInvisible)
+		end
+	end
+end
+
+-- prefer in-progress fade widget (even if game Collapsed it)
 local function liveHeatOverlay()
+	local st = states.Heat
+	if st and st.fade and (st.fade.alpha or 0) > 0.02 and hud.valid(st.fade.widget) then
+		return st.fade.widget
+	end
 	local all = FindAllOf("WBP_TadpoleHUD_C")
 	if not all then
 		return nil
@@ -182,16 +243,32 @@ local function liveHeatOverlay()
 	return nil
 end
 
--- old builds zeroed HeatIcon/HeatBar; parent fade then only shows black Container
-local function unlockHeatChildren(over)
-	for _, name in ipairs({ "HeatIcon", "HeatBar", "Container" }) do
-		local w = findChild(over, name)
-		if w then
-			pcall(function()
-				w:SetRenderOpacity(1)
-			end)
+local function fadeHeat(st, over, show, dt)
+	if st.fade.widget ~= over then
+		local keep = st.fade.alpha
+		st.fade.widget = over
+		st.parts = nil
+		-- keep lerp across rebind; only seed on first bind
+		if keep == nil then
+			st.fade.alpha = show and 1 or 0
 		end
+		cacheHeatParts(st, over)
 	end
+	local target = show and 1 or 0
+	local duration = show and heatFadeIn() or heatFadeOut()
+	local a = st.fade.alpha
+	if a == nil then
+		a = target
+	end
+	if not duration or duration <= 0 then
+		a = target
+	elseif a < target then
+		a = math.min(target, a + dt / duration)
+	elseif a > target then
+		a = math.max(target, a - dt / duration)
+	end
+	st.fade.alpha = a
+	applyHeatVisual(st, over, a)
 end
 
 local function liveBars()
@@ -264,10 +341,11 @@ local function tickGauge(key, widget, kind, frac, dt, ctx, seen, opts)
 		-- visible while any heat left, plus short hold after empty
 		local hot = frac ~= nil and frac > FULL_EPS
 		show = ctx.force or hot or st.timer > 0
+		fadeHeat(st, widget, show, dt)
 	else
 		show = ctx.force or st.timer > 0 or frac == nil or not isFull(kind, frac)
+		hud.fade(st.fade, widget, show, dt)
 	end
-	hud.fade(st.fade, widget, show, dt)
 end
 
 function tadpole.enabled()
@@ -283,23 +361,33 @@ function tadpole.tick(dt, ctx)
 
 	local over = liveHeatOverlay()
 	if over then
-		unlockHeatChildren(over)
 		local heatKind = { key = "Heat", highFull = false }
 		tickGauge("Heat", over, heatKind, readOverheatFrac(), dt, ctx, seen, { heat = true })
 	end
 
 	for key, st in pairs(states) do
 		if not seen[key] then
-			hud.unfade(st.fade)
-			st.last, st.timer, st.source = nil, 0, nil
+			-- finish heat fade-out instead of snapping restore when overlay dropped
+			if key == "Heat" and hud.valid(st.fade.widget) and (st.fade.alpha or 0) > 0.02 then
+				fadeHeat(st, st.fade.widget, false, dt)
+			else
+				if key == "Heat" and hud.valid(st.fade.widget) then
+					applyHeatVisual(st, st.fade.widget, 1)
+				end
+				hud.unfade(st.fade)
+				st.last, st.timer, st.source, st.parts = nil, 0, nil, nil
+			end
 		end
 	end
 end
 
 function tadpole.restore()
-	for _, st in pairs(states) do
+	for key, st in pairs(states) do
+		if key == "Heat" and hud.valid(st.fade.widget) then
+			applyHeatVisual(st, st.fade.widget, 1)
+		end
 		hud.unfade(st.fade)
-		st.last, st.timer, st.source = nil, 0, nil
+		st.last, st.timer, st.source, st.parts = nil, 0, nil, nil
 	end
 end
 
